@@ -35,8 +35,10 @@ app.post("/register", async (req, res) => {
             exists = await User.findOne({ accountNumber });
         }
 
-        const { publicKey, privateKey } = generateKeyPairSync("rsa", {
-    modulusLength: 2048,
+        const { generateKeyPairSync } = require("crypto");
+
+const { publicKey, privateKey } = generateKeyPairSync("ec", {
+    namedCurve: "secp256k1", // 🔥 same as Bitcoin
 });
 
 const user = new User({
