@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Transaction Verification</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial;
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        .card {
+            background: white;
+            padding: 40px;
+            border-radius: 12px;
+            width: 500px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            text-align: center;
+        }
+
+        input {
+            width: 100%;
+            padding: 8px;
+            margin-top: 10px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+        }
+
+        button {
+            margin-top: 10px;
+            padding: 8px 15px;
+            background: #2a5298;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1e3c72;
+        }
+
+        .result {
+            margin-top: 20px;
+            text-align: left;
+            font-size: 13px;
+        }
+
+        .valid {
+            color: green;
+            font-weight: bold;
+        }
+
+        .invalid {
+            color: red;
+            font-weight: bold;
+        }
+
+        .box {
+            background: #f4f4f4;
+            padding: 8px;
+            border-radius: 6px;
+            word-break: break-all;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>Transaction Verification</h2>
+
+    <input type="text" id="txIdInput" placeholder="Enter Transaction ID" />
+    <button onclick="verifyTransaction()">Verify</button>
+
+    <div id="result" class="result"></div>
+
+    <br>
+    <a href="dashboard.html">← Back to Dashboard</a>
+</div>
+
+<script>
+async function verifyTransaction() {
+
+    const txId = document.getElementById("txIdInput").value.trim();
+
+    if (!txId) {
+        alert("Enter Transaction ID");
+        return;
+    }
+
+    const res = await fetch(`/transaction/${txId}`);
+    const data = await res.json();
+
+    const resultDiv = document.getElementById("result");
+
+    if (data.found) {
+        resultDiv.innerHTML = `
+            <div class="valid">✔ Transaction Found</div>
+    <div>Block Index: ${data.blockIndex}</div>
+    <div class="box">
+        From: ${data.transaction.from}<br>
+        To: ${data.transaction.to}<br>
+        Amount: ₹${data.transaction.amount}<br>
+        TxID: ${data.transaction.txId}<br>
+        Time: ${new Date(data.transaction.timestamp).toLocaleString()}
+    </div>
+        `;
+    } else {
+        resultDiv.innerHTML = `
+            <div class="invalid">✖ Transaction Not Found</div>
+        `;
+    }
+}
+</script>
+
+</body>
+</html>

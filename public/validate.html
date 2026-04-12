@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Blockchain Explorer</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial;
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        .card {
+            background: white;
+            padding: 40px;
+            border-radius: 12px;
+            width: 450px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            text-align: center;
+        }
+
+        h2 {
+            color: #2a5298;
+        }
+
+        button {
+            padding: 10px 20px;
+            background: #2a5298;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            background: #1e3c72;
+        }
+
+        .info {
+            margin-top: 15px;
+            font-size: 14px;
+        }
+
+        #status {
+            margin-top: 15px;
+            font-weight: bold;
+        }
+
+        .hashBox {
+            font-size: 11px;
+            word-break: break-all;
+            background: #f4f4f4;
+            padding: 8px;
+            border-radius: 6px;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>Blockchain Explorer</h2>
+
+    <button onclick="validateChain()">Validate Blockchain</button>
+
+    <p id="status"></p>
+
+    <div class="info">
+        <p><b>Total Blocks:</b> <span id="blockCount"></span></p>
+        <p><b>Chain Length:</b> <span id="chainLength"></span></p>
+        <p><b>Last Block Hash:</b></p>
+        <div id="lastHash" class="hashBox"></div>
+    </div>
+
+    <br>
+    <a href="dashboard.html">← Back to Dashboard</a>
+</div>
+
+<script>
+async function validateChain() {
+    const res = await fetch("/validate");
+    const data = await res.json();
+
+    const status = document.getElementById("status");
+
+    if (data.valid) {
+        status.innerText = "✔ Blockchain is VALID";
+        status.style.color = "green";
+    } else {
+        status.innerText = "✖ Blockchain INVALID: " + data.message;
+        status.style.color = "red";
+    }
+}
+
+async function loadChainInfo() {
+    const res = await fetch("/chaininfo");
+    const data = await res.json();
+
+    document.getElementById("blockCount").innerText = data.length;
+    document.getElementById("chainLength").innerText = data.length;
+    document.getElementById("lastHash").innerText = data.lastHash || "N/A";
+}
+
+// Initial load
+validateChain();
+loadChainInfo();
+
+// Auto refresh every 5 seconds
+setInterval(() => {
+    validateChain();
+    loadChainInfo();
+}, 5000);
+</script>
+
+</body>
+</html>

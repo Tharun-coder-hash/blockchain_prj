@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Ledger Dashboard</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial;
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            width: 400px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            text-align: center;
+        }
+
+        h2 { color: #2a5298; }
+
+        button {
+            width: 100%;
+            padding: 10px;
+            margin: 8px 0;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            background: #2a5298;
+            color: white;
+            font-size: 14px;
+        }
+
+        button:hover { background: #1e3c72; }
+
+        input {
+            width: 95%;
+            padding: 8px;
+            margin: 6px 0;
+        }
+
+        #msg { margin-top: 10px; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>Ledger Dashboard</h2>
+
+    <p><b>Account:</b> <span id="acc"></span></p>
+    <p><b>Balance:</b> ₹<span id="balance"></span></p>
+
+    <hr>
+
+    <h4>Deposit</h4>
+    <input type="number" id="depositAmount" placeholder="Amount" />
+    <button onclick="deposit()">Deposit</button>
+
+    <h4>Withdraw</h4>
+    <input type="number" id="withdrawAmount" placeholder="Amount" />
+    <button onclick="withdraw()">Withdraw</button>
+    
+    <h4>Send Money</h4>
+    <input type="text" id="receiver" placeholder="Receiver Account Number" />
+    <input type="number" id="sendAmount" placeholder="Amount" />
+    <button onclick="sendMoney()">Send</button>
+
+  <hr>
+<h4>Transaction History</h4>
+<div id="txHistory" style="max-height:250px; overflow:auto;"></div>
+
+    <p id="msg"></p>
+    <a href="validate.html">
+
+
+<button>Go to Validation Page</button>
+</a>
+
+<a href="verify.html">
+    <button>Verify Transaction</button>
+</a>
+
+</div>
+
+<script>
+const accountNumber = localStorage.getItem("accountNumber");
+
+if (!accountNumber) {
+    window.location.href = "login.html";
+}
+
+document.getElementById("acc").innerText = accountNumber;
+
+async function loadBalance() {
+    const res = await fetch(`/balance/${accountNumber}`);
+    const data = await res.json();
+    document.getElementById("balance").innerText = data.balance;
+}
+
+async function deposit() {
+    const amount = document.getElementById("depositAmount").value;
+
+    const res = await fetch("/deposit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accountNumber, amount })
+    });
+
+    const data = await res.json();
+    document.getElementById("msg").innerText = data.message || data.error;
+    loadBalance();
+}
+
+async function withdraw() {
+    const amount = document.getElementById("withdrawAmount").value;
+
+    const res = await fetch("/withdraw", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accountNumber, amount })
+    });
+
+    const data = await res.json();
+    document.getElementById("msg").innerText = data.message || data.error;
+    loadBalance();
+}
+async function sendMoney() {
+    const receiver = document.getElementById("receiver").value;
+    const amount = document.getElementById("sendAmount").value;
+
+    const res = await fetch("/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            from: accountNumber,
+            to: receiver,
+            amount: amount,
+            type: "SEND"
+        })
+    });
+
+    const data = await res.json();
+    document.getElementById("msg").innerText =
+        data.message || data.error;
+     
+    if (res.ok) {
+        loadPending();   // refresh list
+    }
+}
+async function loadPending() {
+    const res = await fetch(`/mempool/${accountNumber}`);
+    const data = await res.json();
+
+    const container = document.getElementById("pendingList");
+    container.innerHTML = "";
+
+    if (data.length === 0) {
+        container.innerHTML = "No pending transactions";
+        return;
+    }
+
+    data.forEach(tx => {
+        const div = document.createElement("div");
+        div.style.borderBottom = "1px solid #ddd";
+        div.style.padding = "4px";
+        div.innerHTML =
+            `${tx.from} → ${tx.to} : ₹${tx.amount} <b>(Pending)</b>`;
+        container.appendChild(div);
+    });
+}
+loadBalance();
+loadPending();
+
+async function loadTransactionHistory() {
+
+    const pendingRes = await fetch(`/mempool/${accountNumber}`);
+    const pending = await pendingRes.json();
+
+    const confirmedRes = await fetch(`/confirmed/${accountNumber}`);
+    const confirmed = await confirmedRes.json();
+
+    const container = document.getElementById("txHistory");
+    container.innerHTML = "";
+
+    if (confirmed.length === 0 && pending.length === 0) {
+        container.innerHTML = "No transactions yet.";
+        return;
+    }
+
+    // Confirmed first
+    confirmed.forEach(tx => {
+        const div = document.createElement("div");
+        div.style.borderBottom = "1px solid #ddd";
+        div.style.padding = "6px";
+
+        div.innerHTML = `
+            <div><b>${tx.from} → ${tx.to}</b> : ₹${tx.amount}</div>
+            <div style="font-size:11px; color:green;">
+                Confirmed in Block ${tx.blockIndex}
+            </div>
+            <div style="font-size:10px; color:gray;">
+                TxID: <div style="font-size:10px; color:gray;">
+    TxID: 
+    <span onclick="copyTxId('${tx.txId}')"
+          style="cursor:pointer; color:#2a5298; text-decoration:underline;">
+          ${tx.txId}
+    </span>
+</div>
+            </div>
+        `;
+
+        container.appendChild(div);
+    });
+
+    // Pending below
+    pending.forEach(tx => {
+        const div = document.createElement("div");
+        div.style.borderBottom = "1px solid #ddd";
+        div.style.padding = "6px";
+
+        div.innerHTML = `
+            <div><b>${tx.from} → ${tx.to}</b> : ₹${tx.amount}</div>
+            <div style="font-size:11px; color:orange;">
+                Pending...
+            </div>
+            <div style="font-size:10px; color:gray;">
+                TxID: <div style="font-size:10px; color:gray;">
+    TxID: 
+    <span onclick="copyTxId('${tx.txId}')"
+          style="cursor:pointer; color:#2a5298; text-decoration:underline;">
+          ${tx.txId}
+    </span>
+</div>
+            </div>
+        `;
+
+        container.appendChild(div);
+    });
+}
+
+loadTransactionHistory();
+
+setInterval(() => {
+    loadTransactionHistory();
+}, 3000);
+
+function copyTxId(id) {
+    navigator.clipboard.writeText(id)
+        .then(() => {
+            console.log("Transaction ID copied!");
+        })
+        .catch(() => {
+            alert("Failed to copy.");
+        });
+}
+
+</script>
+
+</body>
+</html>
