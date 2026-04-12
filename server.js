@@ -21,6 +21,7 @@ function generateAccountNumber() {
     return Math.floor(10000 + Math.random() * 90000).toString();
 }
 app.post("/register", async (req, res) => {
+    const { generateKeyPairSync } = require("crypto");
     const { username, password, initialAmount } = req.body;
 
     try {
@@ -34,12 +35,18 @@ app.post("/register", async (req, res) => {
             exists = await User.findOne({ accountNumber });
         }
 
-        const user = new User({
-            username,
-            password: hashedPassword,
-            accountNumber,
-            balance: initialAmount || 0
-        });
+        const { publicKey, privateKey } = generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+});
+
+const user = new User({
+    username,
+    password: hashedPassword,
+    accountNumber,
+    balance: initialAmount || 0,
+    publicKey: publicKey.export({ type: "pkcs1", format: "pem" }),
+    privateKey: privateKey.export({ type: "pkcs1", format: "pem" })
+});
 
         await user.save();
 
@@ -131,6 +138,26 @@ app.post("/send", async (req, res) => {
         return res.status(400).json({ error: "Cannot send to yourself" });
 
     const sender = await User.findOne({ accountNumber: from });
+    // 🔐 Create message
+const message = from + to + numericAmount;
+
+// 🔐 Sign transaction
+const sign = crypto.createSign("SHA256");
+sign.update(message);
+sign.end();
+
+const signature = sign.sign(sender.privateKey, "hex");
+
+// 🔐 Verify signature
+const verify = crypto.createVerify("SHA256");
+verify.update(message);
+verify.end();
+
+const isValid = verify.verify(sender.publicKey, signature, "hex");
+
+if (!isValid) {
+    return res.status(400).json({ error: "Signature verification failed" });
+}
     const receiver = await User.findOne({ accountNumber: to });
 
     if (!sender)
@@ -148,7 +175,8 @@ const transaction = new PendingTransaction({
     from,
     to,
     amount: numericAmount,
-    timestamp: new Date()
+    timestamp: new Date(),
+    signature
 });
     await transaction.save();
 

@@ -6,7 +6,8 @@ const mempoolSchema = new mongoose.Schema({
     from: String,
     to: String,
     amount: Number,
-    timestamp: { type: Date, default: Date.now }
+    timestamp: { type: Date, default: Date.now },
+    signature: String
 });
 
 module.exports = mongoose.model("PendingTransaction", mempoolSchema);
