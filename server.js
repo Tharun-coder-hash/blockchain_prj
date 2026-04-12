@@ -139,7 +139,11 @@ app.post("/send", async (req, res) => {
 
     const sender = await User.findOne({ accountNumber: from });
     // 🔐 Create message
-const message = from + to + numericAmount;
+const message = JSON.stringify({
+    from: tx.from,
+    to: tx.to,
+    amount: tx.amount
+});
 
 // 🔐 Sign transaction
 const sign = crypto.createSign("SHA256");
@@ -278,8 +282,11 @@ for (let tx of transactions) {
     if (!sender || !receiver) continue;
 
     // 🔐 Recreate message
-    const message = tx.from + tx.to + tx.amount;
-
+    const message = JSON.stringify({
+    from: tx.from,
+    to: tx.to,
+    amount: tx.amount
+});
     // 🔐 Verify signature
     const verify = crypto.createVerify("SHA256");
     verify.update(message);
