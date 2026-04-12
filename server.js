@@ -46,8 +46,8 @@ const user = new User({
     password: hashedPassword,
     accountNumber,
     balance: initialAmount || 0,
-    publicKey: publicKey.export({ type: "pkcs1", format: "pem" }),
-    privateKey: privateKey.export({ type: "pkcs1", format: "pem" })
+    publicKey: publicKey.export({ type: "spki", format: "pem" }),
+privateKey: privateKey.export({ type: "pkcs8", format: "pem" })
 });
 
         await user.save();
