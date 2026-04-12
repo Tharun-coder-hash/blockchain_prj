@@ -132,26 +132,39 @@ async function withdraw() {
     loadBalance();
 }
 async function sendMoney() {
-    const receiver = document.getElementById("receiver").value;
-    const amount = document.getElementById("sendAmount").value;
 
-    const res = await fetch("/send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-            from: accountNumber,
-            to: receiver,
-            amount: amount,
-            type: "SEND"
-        })
-    });
+    console.log("Send clicked"); // debug
 
-    const data = await res.json();
-    document.getElementById("msg").innerText =
-        data.message || data.error;
-     
-    if (res.ok) {
-        loadPending();   // refresh list
+    const from = localStorage.getItem("accountNumber");
+    const to = document.getElementById("to").value;
+    const amount = document.getElementById("amount").value;
+
+    if (!to || !amount) {
+        alert("Enter all fields");
+        return;
+    }
+
+    try {
+        const res = await fetch("/send", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                from,
+                to,
+                amount,
+                type: "SEND"   // 🔥 VERY IMPORTANT
+            })
+        });
+
+        const data = await res.json();
+
+        alert(data.message || data.error);
+
+    } catch (err) {
+        console.error("Error:", err);
+        alert("Request failed");
     }
 }
 async function loadPending() {
