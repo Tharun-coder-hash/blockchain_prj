@@ -251,38 +251,60 @@ async function mineBlockAutomatically() {
     const timestamp = new Date();
 
     const newHash = calculateHash(
-        newIndex,
-        timestamp,
-        transactions,
-        previousHash
-    );
+    newIndex,
+    timestamp,
+    validTransactions,
+    previousHash
+);
 
     const newBlock = new Block({
-        index: newIndex,
-        timestamp,
-        transactions,
-        previousHash,
-        hash: newHash
-    });
+    index: newIndex,
+    timestamp,
+    transactions: validTransactions,
+    previousHash,
+    hash: newHash
+});
 
     await newBlock.save();
 
     // Update balances
-    for (let tx of transactions) {
-        const sender = await User.findOne({ accountNumber: tx.from });
-        const receiver = await User.findOne({ accountNumber: tx.to });
+    let validTransactions = [];
 
-        if (sender && receiver) {
-            sender.balance -= tx.amount;
-            receiver.balance += tx.amount;
+for (let tx of transactions) {
 
-            await sender.save();
-            await receiver.save();
-        }
+    const sender = await User.findOne({ accountNumber: tx.from });
+    const receiver = await User.findOne({ accountNumber: tx.to });
+
+    if (!sender || !receiver) continue;
+
+    // 🔐 Recreate message
+    const message = tx.from + tx.to + tx.amount;
+
+    // 🔐 Verify signature
+    const verify = crypto.createVerify("SHA256");
+    verify.update(message);
+    verify.end();
+
+    const isValid = verify.verify(sender.publicKey, tx.signature, "hex");
+
+    if (!isValid) {
+        console.log("Invalid transaction skipped:", tx.txId);
+        continue;
     }
 
+    // ✅ Valid transaction
+    validTransactions.push(tx);
+
+    // 💰 Update balances
+    sender.balance -= tx.amount;
+    receiver.balance += tx.amount;
+
+    await sender.save();
+    await receiver.save();
+}
+
   await PendingTransaction.deleteMany({
-    txId: { $in: transactions.map(tx => tx.txId) }
+    txId: { $in: validTransactions.map(tx => tx.txId) }
 });
 
     console.log("Auto block mined at", new Date().toLocaleTimeString());
