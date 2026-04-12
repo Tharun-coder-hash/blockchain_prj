@@ -138,11 +138,14 @@ app.post("/send", async (req, res) => {
         return res.status(400).json({ error: "Cannot send to yourself" });
 
     const sender = await User.findOne({ accountNumber: from });
+
+if (!sender)
+    return res.status(400).json({ error: "Sender not found" });
     // 🔐 Create message
 const message = JSON.stringify({
-    from: tx.from,
-    to: tx.to,
-    amount: tx.amount
+    from,
+    to,
+    amount: numericAmount
 });
 
 // 🔐 Sign transaction
