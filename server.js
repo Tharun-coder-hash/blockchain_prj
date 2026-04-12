@@ -242,11 +242,11 @@ async function createGenesisBlock() {
 
 async function mineBlockAutomatically() {
 
-    const transactions = await PendingTransaction.find().sort({ timestamp: 1 }).limit(3);
+    const transactions = await PendingTransaction.find()
+        .sort({ timestamp: 1 })
+        .limit(3);
 
-    if (transactions.length === 0) {
-        return; // nothing to mine
-    }
+    if (transactions.length === 0) return;
 
     const lastBlock = await Block.findOne().sort({ index: -1 });
 
@@ -254,65 +254,63 @@ async function mineBlockAutomatically() {
     const previousHash = lastBlock.hash;
     const timestamp = new Date();
 
+    let validTransactions = [];
+
+    for (let tx of transactions) {
+
+        const sender = await User.findOne({ accountNumber: tx.from });
+        const receiver = await User.findOne({ accountNumber: tx.to });
+
+        if (!sender || !receiver) continue;
+
+        const message = JSON.stringify({
+            from: tx.from,
+            to: tx.to,
+            amount: tx.amount
+        });
+
+        const verify = crypto.createVerify("SHA256");
+        verify.update(message);
+        verify.end();
+
+        const isValid = verify.verify(sender.publicKey, tx.signature, "hex");
+
+        if (!isValid) {
+            console.log("Invalid tx skipped:", tx.txId);
+            continue;
+        }
+
+        validTransactions.push(tx);
+
+        sender.balance -= tx.amount;
+        receiver.balance += tx.amount;
+
+        await sender.save();
+        await receiver.save();
+    }
+
+    if (validTransactions.length === 0) return;
+
     const newHash = calculateHash(
-    newIndex,
-    timestamp,
-    validTransactions,
-    previousHash
-);
+        newIndex,
+        timestamp,
+        validTransactions,
+        previousHash
+    );
 
     const newBlock = new Block({
-    index: newIndex,
-    timestamp,
-    transactions: validTransactions,
-    previousHash,
-    hash: newHash
-});
+        index: newIndex,
+        timestamp,
+        transactions: validTransactions,
+        previousHash,
+        hash: newHash
+    });
 
     await newBlock.save();
 
-    // Update balances
-    let validTransactions = [];
-
-for (let tx of transactions) {
-
-    const sender = await User.findOne({ accountNumber: tx.from });
-    const receiver = await User.findOne({ accountNumber: tx.to });
-
-    if (!sender || !receiver) continue;
-
-    // 🔐 Recreate message
-    const message = JSON.stringify({
-    from: tx.from,
-    to: tx.to,
-    amount: tx.amount
-});
-    // 🔐 Verify signature
-    const verify = crypto.createVerify("SHA256");
-    verify.update(message);
-    verify.end();
-
-    const isValid = verify.verify(sender.publicKey, tx.signature, "hex");
-
-    if (!isValid) {
-        console.log("Invalid transaction skipped:", tx.txId);
-        continue;
-    }
-
-    // ✅ Valid transaction
-    validTransactions.push(tx);
-
-    // 💰 Update balances
-    sender.balance -= tx.amount;
-    receiver.balance += tx.amount;
-
-    await sender.save();
-    await receiver.save();
-}
-
-  await PendingTransaction.deleteMany({
-    txId: { $in: validTransactions.map(tx => tx.txId) }
-});
+    await PendingTransaction.deleteMany({
+        txId: { $in: validTransactions.map(tx => tx.txId) }
+    });
 
     console.log("Auto block mined at", new Date().toLocaleTimeString());
 }
