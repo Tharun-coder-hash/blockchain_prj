@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Blockchain Explorer</title>
+    <style>
+        body {
+            font-family: Arial;
+            background: #f4f4f4;
+            margin: 0;
+        }
+
+        .container {
+            width: 90%;
+            margin: auto;
+            margin-top: 20px;
+        }
+
+        .block {
+            background: white;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 10px;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.1);
+        }
+
+        .hash {
+            font-size: 11px;
+            word-break: break-all;
+            background: #eee;
+            padding: 5px;
+            border-radius: 5px;
+        }
+
+        .tx {
+            font-size: 13px;
+            padding: 5px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        h2 {
+            text-align: center;
+        }
+
+        .green { color: green; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Blockchain Explorer</h2>
+    <div id="blocks"></div>
+</div>
+
+<script>
+async function loadBlocks() {
+    const res = await fetch("/blocks");
+    const blocks = await res.json();
+
+    const container = document.getElementById("blocks");
+    container.innerHTML = "";
+
+    blocks.reverse().forEach(block => {
+
+        const div = document.createElement("div");
+        div.className = "block";
+
+        let txHTML = "";
+
+        block.transactions.forEach(tx => {
+            txHTML += `
+                <div class="tx">
+                    ${tx.from} → ${tx.to} : ₹${tx.amount}
+                </div>
+            `;
+        });
+
+        div.innerHTML = `
+            <h3>Block ${block.index}</h3>
+            <p><b>Timestamp:</b> ${new Date(block.timestamp).toLocaleString()}</p>
+            <p><b>Hash:</b></p>
+            <div class="hash">${block.hash}</div>
+
+            <p><b>Previous Hash:</b></p>
+            <div class="hash">${block.previousHash}</div>
+
+            <h4>Transactions:</h4>
+            ${txHTML || "No transactions"}
+        `;
+
+        container.appendChild(div);
+    });
+}
+
+loadBlocks();
+setInterval(loadBlocks, 5000);
+</script>
+
+</body>
+</html>

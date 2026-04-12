@@ -435,3 +435,8 @@ app.get("/confirmed/:acc", async (req, res) => {
 app.listen(3000, () => {
     console.log("Server running on port 3000");
 });
+
+app.get("/blocks", async (req, res) => {
+    const blocks = await Block.find().sort({ index: 1 });
+    res.json(blocks);
+});
